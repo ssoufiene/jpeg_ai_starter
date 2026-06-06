@@ -12,16 +12,16 @@ fine-tuning entry point.
 CPU-only setup:
 
 ```bash
-git clone https://github.com/ssoufiene/jpeg-ai-starter.git
-cd jpeg-ai-starter
+git clone https://github.com/ssoufiene/jpeg_ai_starter.git
+cd jpeg_ai_starter
 bash ubuntu/install_cpu.sh
 ```
 
 GPU setup:
 
 ```bash
-git clone https://github.com/ssoufiene/jpeg-ai-starter.git
-cd jpeg-ai-starter
+git clone https://github.com/ssoufiene/jpeg_ai_starter.git
+cd jpeg_ai_starter
 bash ubuntu/install_gpu.sh
 ```
 

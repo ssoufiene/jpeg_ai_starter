@@ -20,7 +20,7 @@ extracts the inference model folders plus training-stage checkpoints into
 Default inference archive URL:
 
 ```text
-https://github.com/ssoufiene/jpeg-ai-starter/releases/download/models/jpeg_ai_official_models.tar.gz
+https://github.com/ssoufiene/jpeg_ai_starter/releases/download/models/jpeg_ai_official_models.tar.gz
 ```
 
 Default inference archive SHA256:
@@ -32,7 +32,7 @@ Default inference archive SHA256:
 Default training checkpoint archive URL:
 
 ```text
-https://github.com/ssoufiene/jpeg-ai-starter/releases/download/models/jpeg_ai_training_checkpoints.tar.gz
+https://github.com/ssoufiene/jpeg_ai_starter/releases/download/models/jpeg_ai_training_checkpoints.tar.gz
 ```
 
 Default training checkpoint archive SHA256:

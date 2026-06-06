@@ -58,13 +58,13 @@ checkpoints from plain HTTPS archives and extract them into `models/`.
 Default inference archive:
 
 ```text
-https://github.com/ssoufiene/jpeg-ai-starter/releases/download/models/jpeg_ai_official_models.tar.gz
+https://github.com/ssoufiene/jpeg_ai_starter/releases/download/models/jpeg_ai_official_models.tar.gz
 ```
 
 Default training checkpoint archive:
 
 ```text
-https://github.com/ssoufiene/jpeg-ai-starter/releases/download/models/jpeg_ai_training_checkpoints.tar.gz
+https://github.com/ssoufiene/jpeg_ai_starter/releases/download/models/jpeg_ai_training_checkpoints.tar.gz
 ```
 
 Useful overrides:

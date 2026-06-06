@@ -4,9 +4,9 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${REPO_ROOT}"
 
-DEFAULT_MODELS_URL="https://github.com/ssoufiene/jpeg-ai-starter/releases/download/models/jpeg_ai_official_models.tar.gz"
+DEFAULT_MODELS_URL="https://github.com/ssoufiene/jpeg_ai_starter/releases/download/models/jpeg_ai_official_models.tar.gz"
 DEFAULT_MODELS_SHA256="3a1ce4968d2d8f13d420542d32556cd1844cdc688a7e946c6df5da77a5f1e533"
-DEFAULT_TRAINING_MODELS_URL="https://github.com/ssoufiene/jpeg-ai-starter/releases/download/models/jpeg_ai_training_checkpoints.tar.gz"
+DEFAULT_TRAINING_MODELS_URL="https://github.com/ssoufiene/jpeg_ai_starter/releases/download/models/jpeg_ai_training_checkpoints.tar.gz"
 DEFAULT_TRAINING_MODELS_SHA256="7d19e531dcca346d998a2c1c16d27b8956beea61254973aca643542bd09ea7b3"
 
 MODELS_URL="${JPEG_AI_MODELS_URL:-${DEFAULT_MODELS_URL}}"
