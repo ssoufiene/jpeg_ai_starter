@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parent
+
+
+def maybe_reexec_into_repo_venv() -> None:
+    if os.environ.get("JPEG_AI_NO_AUTO_VENV"):
+        return
+    venv_python = REPO_ROOT / ".venv" / "bin" / "python"
+    if not venv_python.exists():
+        return
+    if Path(sys.prefix).resolve() == (REPO_ROOT / ".venv").resolve():
+        return
+    os.execv(str(venv_python), [str(venv_python), str(Path(__file__).resolve()), *sys.argv[1:]])
+
+
+maybe_reexec_into_repo_venv()
+
+
+def candidate_cuda_lib_dirs() -> list[str]:
+    pyver = f"python{sys.version_info.major}.{sys.version_info.minor}"
+    roots = [
+        Path(sys.prefix) / "lib" / pyver / "site-packages",
+        Path(sys.exec_prefix) / "lib" / pyver / "site-packages",
+    ]
+    dirs: list[str] = []
+    seen: set[str] = set()
+    for site_packages in roots:
+        nvidia_root = site_packages / "nvidia"
+        if not nvidia_root.exists():
+            continue
+        for path in nvidia_root.glob("*/lib"):
+            path_str = str(path)
+            if path_str not in seen:
+                seen.add(path_str)
+                dirs.append(path_str)
+    return dirs
+
+
+def command_env(force_cpu: bool = False) -> dict[str, str]:
+    env = os.environ.copy()
+    env.setdefault("TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD", "1")
+    if force_cpu:
+        env["CUDA_VISIBLE_DEVICES"] = ""
+    cuda_dirs = candidate_cuda_lib_dirs()
+    if cuda_dirs:
+        existing = env.get("LD_LIBRARY_PATH", "")
+        env["LD_LIBRARY_PATH"] = ":".join([*cuda_dirs, existing] if existing else cuda_dirs)
+    return env
+
+
+def run(cmd: list[str], *, force_cpu: bool = False) -> int:
+    print("+", " ".join(str(x) for x in cmd))
+    return subprocess.call(cmd, cwd=REPO_ROOT, env=command_env(force_cpu=force_cpu))
+
+
+def add_common_model_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--models-dir", default="models")
+    parser.add_argument("--cfg", nargs="+", default=["cfg/tools_on.json", "cfg/profiles/high.json"])
+    parser.add_argument("--cpu", action="store_true", help="Force CPU mode.")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Ubuntu-friendly JPEG AI command wrapper.")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    check = sub.add_parser("check", help="Check install, extensions, CUDA, and model folders.")
+    check.add_argument("--strict", action="store_true")
+    check.add_argument("--mode", choices=["auto", "cpu", "gpu"], default="auto")
+    check.add_argument("--models-dir", default="models")
+
+    make_example = sub.add_parser("make-example", help="Create a tiny synthetic PNG dataset.")
+    make_example.add_argument("--output-dir", default="examples/dataset/test")
+    make_example.add_argument("--count", type=int, default=3)
+    make_example.add_argument("--size", type=int, default=256)
+
+    enc = sub.add_parser("encode", help="Encode one PNG image.")
+    enc.add_argument("input")
+    enc.add_argument("bitstream")
+    enc.add_argument("--rate", type=int, default=50, help="JPEG AI target rate point, e.g. 12, 25, 50.")
+    enc.add_argument("--rec", default=None, help="Optional reconstruction PNG path.")
+    add_common_model_args(enc)
+
+    dec = sub.add_parser("decode", help="Decode one JPEG AI bitstream.")
+    dec.add_argument("bitstream")
+    dec.add_argument("output")
+    add_common_model_args(dec)
+
+    ev = sub.add_parser("eval", help="Evaluate a PNG folder and write metrics.csv.")
+    ev.add_argument("data_dir")
+    ev.add_argument("--image-glob", default="*.png")
+    ev.add_argument("--rates", nargs="+", type=int, default=[12, 25, 50, 75, 100])
+    ev.add_argument("--out", default="results/eval")
+    ev.add_argument("--models-dir", default="models")
+    ev.add_argument("--finetuned-models-dir", default=None)
+    ev.add_argument("--max-images", type=int, default=0)
+    ev.add_argument("--min-image-size", type=int, default=161)
+    ev.add_argument("--cpu", action="store_true")
+    ev.add_argument("--overwrite", action="store_true")
+
+    ft = sub.add_parser("fine-tune", help="Fine-tune JPEG AI on a generic image folder.")
+    ft.add_argument("data_dir")
+    ft.add_argument("--image-glob", nargs="+", default=["*.png", "*.jpg", "*.jpeg", "*.tif", "*.tiff"])
+    ft.add_argument("--exclude-glob", nargs="*", default=["*_masks.png", "*_mask.png", "*mask*.png"])
+    ft.add_argument("--out", default="train_results/dataset_shared")
+    ft.add_argument("--resume-root", default="models/VM_common/train_stages/MSE_VariableRate_12")
+    ft.add_argument("--betas", nargs="+", default=["0.002", "0.012", "0.075", "0.5"])
+    ft.add_argument("--resume-beta", default=None)
+    ft.add_argument("--epochs", type=int, default=5)
+    ft.add_argument("--batch-size", type=int, default=2)
+    ft.add_argument("--workers", type=int, default=2)
+    ft.add_argument("--lr", type=float, default=1e-4)
+    ft.add_argument("--weight-decay", type=float, default=0.0)
+    ft.add_argument("--val-count", type=int, default=16)
+    ft.add_argument("--seed", type=int, default=10)
+    ft.add_argument("--amp", action="store_true")
+    ft.add_argument("--cpu", action="store_true", help="CPU smoke mode; not recommended for real fine-tuning.")
+    ft.add_argument("--save-every", type=int, default=1)
+    ft.add_argument("--crop-size", type=int, default=320)
+    ft.add_argument("--crop-number", type=int, default=1)
+    ft.add_argument("--max-grad-norm", type=float, default=10.0)
+    ft.add_argument("--max-train-steps", type=int, default=0)
+    ft.add_argument("--frozen-part", nargs="*", default=["analysis", "entropy", "gain_unit"])
+
+    args = parser.parse_args()
+
+    if args.cmd == "check":
+        cmd = [sys.executable, "scripts/check_install.py", "--mode", args.mode, "--models-dir", args.models_dir]
+        if args.strict:
+            cmd.append("--strict")
+        return run(cmd, force_cpu=args.mode == "cpu")
+
+    if args.cmd == "make-example":
+        return run(
+            [
+                sys.executable,
+                "scripts/make_example_dataset.py",
+                "--output-dir",
+                args.output_dir,
+                "--count",
+                str(args.count),
+                "--size",
+                str(args.size),
+            ]
+        )
+
+    if args.cmd == "encode":
+        rec = args.rec or str(Path(args.bitstream).with_suffix("")) + "_rec.png"
+        cmd = [
+            sys.executable,
+            "-m",
+            "src.reco.coders.encoder",
+            args.input,
+            args.bitstream,
+            "-r",
+            rec,
+            "-target_bpps",
+            str(args.rate),
+            "--cfg",
+            *args.cfg,
+            "--models_dir_name",
+            args.models_dir,
+            "--calc_metrics",
+        ]
+        if args.cpu:
+            cmd.append("--only_cpu")
+        return run(cmd, force_cpu=args.cpu)
+
+    if args.cmd == "decode":
+        cmd = [
+            sys.executable,
+            "-m",
+            "src.reco.coders.decoder",
+            args.bitstream,
+            args.output,
+            "--cfg",
+            *args.cfg,
+            "--models_dir_name",
+            args.models_dir,
+        ]
+        if args.cpu:
+            cmd.append("--only_cpu")
+        return run(cmd, force_cpu=args.cpu)
+
+    if args.cmd == "eval":
+        cmd = [
+            sys.executable,
+            "scripts/evaluate_jpeg_ai_anchor_rd.py",
+            "--data-dir",
+            args.data_dir,
+            "--image-glob",
+            args.image_glob,
+            "--rate-points",
+            *[str(x) for x in args.rates],
+            "--output-dir",
+            args.out,
+            "--original-models-dir",
+            args.models_dir,
+            "--max-images",
+            str(args.max_images),
+            "--min-image-size",
+            str(args.min_image_size),
+            "--exclude-images",
+        ]
+        if args.finetuned_models_dir:
+            cmd.extend(["--finetuned-models-dir", args.finetuned_models_dir])
+        else:
+            cmd.append("--skip-finetuned")
+        if args.cpu:
+            cmd.append("--only-cpu")
+        else:
+            cmd.append("--gpu-greedy")
+        if args.overwrite:
+            cmd.append("--overwrite")
+        return run(cmd, force_cpu=args.cpu)
+
+    if args.cmd == "fine-tune":
+        cmd = [
+            sys.executable,
+            "scripts/fine_tune_dataset.py",
+            "--data-dir",
+            args.data_dir,
+            "--output-dir",
+            args.out,
+            "--resume-root",
+            args.resume_root,
+            "--betas",
+            *args.betas,
+            "--epochs",
+            str(args.epochs),
+            "--batch-size",
+            str(args.batch_size),
+            "--workers",
+            str(args.workers),
+            "--lr",
+            str(args.lr),
+            "--weight-decay",
+            str(args.weight_decay),
+            "--val-count",
+            str(args.val_count),
+            "--seed",
+            str(args.seed),
+            "--save-every",
+            str(args.save_every),
+            "--crop-size",
+            str(args.crop_size),
+            "--crop-number",
+            str(args.crop_number),
+            "--max-grad-norm",
+            str(args.max_grad_norm),
+            "--max-train-steps",
+            str(args.max_train_steps),
+            "--image-glob",
+            *args.image_glob,
+            "--exclude-glob",
+            *args.exclude_glob,
+        ]
+        if args.resume_beta:
+            cmd.extend(["--resume-beta", args.resume_beta])
+        if args.amp:
+            cmd.append("--amp")
+        if args.cpu:
+            cmd.append("--cpu")
+        if args.frozen_part:
+            cmd.append("--frozen-part")
+            cmd.extend(args.frozen_part)
+        return run(cmd, force_cpu=args.cpu)
+
+    raise AssertionError(args.cmd)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
