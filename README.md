@@ -148,33 +148,3 @@ Then compare the official model with the fine-tuned one:
 
 The compressed bitstreams are saved under `results/.../reference_eval/*/bit/`,
 and reconstructed PNGs are saved under `results/.../reference_eval/*/rec/`.
-
-## Models
-
-The installers download the official checkpoint archives from the repo release
-assets. The weights are not committed to Git.
-
-Useful switches:
-
-```bash
-JPEG_AI_SKIP_MODELS=1 bash ubuntu/install_gpu.sh
-JPEG_AI_SKIP_TRAINING_MODELS=1 bash ubuntu/install_gpu.sh
-JPEG_AI_FORCE_MODEL_DOWNLOAD=1 bash ubuntu/download_official_models.sh
-```
-
-Model layout, archive URLs, SHA256 hashes, and mirror instructions are in
-[MODEL_SETUP.md](MODEL_SETUP.md).
-
-## What Changed From Upstream
-
-The short version:
-
-- newer Python and PyTorch dependency setup
-- CPU and GPU installers
-- automatic official model downloads
-- native extension build script for the active Python env
-- import fixes for optional upstream dependencies
-- compatibility fixes for newer Torch/CUDA stacks
-- simple commands for encode, decode, eval, and fine-tune
-
-More detail is in [MODIFICATIONS.md](MODIFICATIONS.md).
